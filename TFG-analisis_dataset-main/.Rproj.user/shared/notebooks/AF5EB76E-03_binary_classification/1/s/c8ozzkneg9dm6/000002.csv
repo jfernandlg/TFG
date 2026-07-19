@@ -1,0 +1,24 @@
+"1","
+<!-- rnb-source-begin eyJkYXRhIjoiYGBgclxuZHRlc3QgPC0gZHRlc3QgJT4lXG4gIG11dGF0ZShzZW50aW1lbnQgPSBmYWN0b3Ioc2VudGltZW50LCBsZXZlbHMgPSBjKFwiMFwiLCBcIjFcIikpKVxuXG5wcmVkX2dsbSA8LSBtb2RlbF9nbG0gJT4lIHByZWRpY3QobmV3ZGF0YSA9IGR0ZXN0LCB0eXBlID0gXCJyZXNwb25zZVwiKVxuXG5wcmVkX2NsYXNzX2dsbSA8LSBpZmVsc2UocHJlZF9nbG0gPiAwLjUsIFwiMVwiLCBcIjBcIikgJT4lXG4gIGZhY3RvcihsZXZlbHMgPSBsZXZlbHMoZHRlc3Qkc2VudGltZW50KSlcbmBgYCJ9 -->
+
+```r
+dtest <- dtest %>%
+  mutate(sentiment = factor(sentiment, levels = c(\"0\", \"1\")))
+
+pred_glm <- model_glm %>% predict(newdata = dtest, type = \"response\")
+
+pred_class_glm <- ifelse(pred_glm > 0.5, \"1\", \"0\") %>%
+  factor(levels = levels(dtest$sentiment))
+```
+
+<!-- rnb-source-end -->
+"
+"0","```r
+dtest <- dtest %>%
+  mutate(sentiment = factor(sentiment, levels = c(\"0\", \"1\")))
+
+pred_glm <- model_glm %>% predict(newdata = dtest, type = \"response\")
+
+pred_class_glm <- ifelse(pred_glm > 0.5, \"1\", \"0\") %>%
+  factor(levels = levels(dtest$sentiment))
+```"

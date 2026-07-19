@@ -1,0 +1,9 @@
+"0","m_rf <- dtrain |> "
+"0","  randomForest(compound ~ .,"
+"0","               data = _,"
+"0","               mtry = m$bestTune$mtry,"
+"0","               ntree = B,"
+"0","               importance = TRUE,"
+"0","               )"
+"2","Error: objeto 'm' no encontrado
+"

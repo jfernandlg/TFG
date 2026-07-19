@@ -1,0 +1,16 @@
+"1","
+<!-- rnb-source-begin eyJkYXRhIjoiYGBgclxuZGF0YSA8LSBkYXRhICU+JVxuICBtdXRhdGUoc2VudGltZW50ID0gaWZlbHNlKHNlbnRpbWVudCA9PSAxLCAxLCAwKSkgJT4lXG4gIG11dGF0ZShzZW50aW1lbnQgPSBhcy5mYWN0b3Ioc2VudGltZW50KSlcbmBgYCJ9 -->
+
+```r
+data <- data %>%
+  mutate(sentiment = ifelse(sentiment == 1, 1, 0)) %>%
+  mutate(sentiment = as.factor(sentiment))
+```
+
+<!-- rnb-source-end -->
+"
+"0","```r
+data <- data %>%
+  mutate(sentiment = ifelse(sentiment == 1, 1, 0)) %>%
+  mutate(sentiment = as.factor(sentiment))
+```"
