@@ -1,0 +1,6 @@
+"0","n <- length(dtrain$compound)"
+"0","p <- 3"
+"0","res <- m_mlr %>% residuals()"
+"0","RSS <- sum(res^2)"
+"0","data.frame(AIC = n * log(RSS / n) + 2 * p,"
+"0","           BIC = n * log(RSS / n) + 2 * log(n))"

@@ -1,0 +1,1 @@
+"0","auc_glm <- roc(response = dtest$sentiment, predictor = pred_lasso_glm, plot = TRUE, auc = TRUE)"

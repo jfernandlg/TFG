@@ -1,0 +1,588 @@
+---
+title: "Análisis y Visualización de Datos"
+subtitle: "Tema B-3. Técnicas de Regresión"
+output:
+  html_document:
+    toc: true
+    toc_depth: '2'
+    df_print: paged
+  pdf_document:
+    toc: true
+    toc_depth: '2'
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(eval = FALSE)
+```
+
+```{r, message=FALSE}
+#Paquetes instalados
+library(tidyverse)
+library(rsample)
+library(datos)
+library(caret)
+#Paquetes a instalar
+if(!("GGally" %in% installed.packages())) install.packages("GGally")
+library(GGally)
+if(!("lmtest" %in% installed.packages())) install.packages("lmtest")
+library(lmtest)
+if(!("car" %in% installed.packages())) install.packages("car")
+library(car)
+if(!("glmnet" %in% installed.packages())) install.packages("glmnet")
+library(glmnet)
+if(!("broom" %in% installed.packages())) install.packages("broom")
+library(broom)
+if(!("rpart" %in% installed.packages())) install.packages("rpart")
+library(rpart)
+if(!("rpart.plot" %in% installed.packages())) install.packages("rpart.plot")
+library(rpart.plot)
+if(!("randomForest" %in% installed.packages())) install.packages("randomForest")
+library(randomForest)
+if(!("gbm" %in% installed.packages())) install.packages("gbm")
+library(gbm)
+if(!("nnet" %in% installed.packages())) install.packages("nnet")
+library(nnet)
+if(!("NeuralNetTools" %in% installed.packages())) install.packages("NeuralNetTools")
+library(NeuralNetTools)
+```
+
+Sea el conjunto $\texttt{clima}$ del paquete $\texttt{datos}$, sobre el que se van a aplicar distintas técnicas de regresión con el objetivo de predecir nuevos valores para la variable $\texttt{punto_rocio}$ a partir de otras variables.
+
+```{r}
+datos <- clima |> 
+  filter(origen == "JFK", mes %in% c(1,2,12)) |> 
+  drop_na()
+datos |> glimpse()
+```
+
+Como se dispone de variables que no interesan, entonces se seleccionan aquellas variables de interés.
+
+```{r}
+datos <- datos |> 
+  select(-c(origen,anio,mes,dia,fecha_hora))
+```
+
+# Regresión Lineal
+
+El objetivo de la Regresión Lineal es encontrar un modelo relacional lineal entre una variable respuesta $Y$ y $p \ge 1$ variables predictoras $X_1,...,X_p$, esto es,
+
+$$Y = \beta_0 + \beta_1 \cdot X_1 + \cdots + \beta_p \cdot X_p + \varepsilon,$$
+
+donde $\beta_0$ representa la ordenada en el origen, y $\beta_j$ indica el efecto medio sobre $Y$ al aumentar la variable predictora $X_j$, manteniendo constantes el resto de predictores. Además, $\varepsilon$ representan los errores aleatorios del modelo.
+
+El primer paso es comprobar si existe relación lineal entre la variable respuesta y las variables predictoras, pues en caso contrario no tendría sentido aplicar **Regresión Lineal**. Para ello, se procede a representar los datos mediante un **gráfico de dispersión**.
+
+Para ello, se van a utilizar las funciones del paquete $\texttt{ggplot2}$ que permiten realizar gráficos construyendo capa a capa.
+
+```{r}
+datos |>
+  ggplot() + 
+  aes(x = temperatura,y = punto_rocio) +
+  geom_point(col = "blue") +
+  labs(x = "Temperatura (F)",
+       y = "Punto de rocío (F)",
+       title = "Punto de rocío",subtitle = "Gráfico de dispersión",
+       caption = "Conjunto de datos 'clima' del paquete 'datos'.") +
+  theme_minimal()
+```
+
+Este gráfico muestra una posible relación lineal entre las variables $\texttt{punto_rocio}$ y $\texttt{temperatura}$. Para poder representar los **diagramas de dispersión** entre las distintas variables del conjunto se utiliza la función $\texttt{ggpairs()}$ del paquete $\texttt{GGally}$ que permite representar la matriz de correlaciones, mostrando el coeficiente de correlación de Pearson en la parte superior, la función de densidad de la variable en la diagonal y el diagrama de dispersión en la parte inferior.
+
+```{r}
+datos |> 
+  ggpairs(progress = FALSE) + 
+  theme_minimal()
+```
+
+Observando los diagramas de dispersión, se aprecia que el punto de rocío tiene una relación lineal con las variables $\texttt{temperatura, humedad}$ y $\texttt{presion}$.
+
+Se va a seleccionar los conjuntos de **Entrenamiento** y **Validación** con el fin de comparar las distintas técnicas de regresión. Se toma como referencia la regla 80/20.
+
+```{r}
+set.seed(1234)
+dsplit <- datos |> initial_split(prop = 0.8)
+dtrain <- dsplit |> training()
+dtest <- dsplit |> testing()
+```
+
+## Regresión Lineal Simple
+
+El modelo de **Regresión Lineal Simple** es aquel que solo tiene una única variable predictora. Para aplicarlo se emplea la función $\texttt{lm()}$.
+
+```{r}
+m_SLR <- dtrain |> lm(punto_rocio ~ temperatura, data = _)
+m_SLR |> summary()
+```
+
+El resumen del modelo se obtiene con la función $\texttt{summary()}$, que permite conocer:
+
+- Los coeficientes estimados: $\texttt{Estimate}$
+
+- El p-valor del contraste de hipótesis $H_0: \beta_1 = 0 \quad H_1: \beta_1 \neq 0$: $\texttt{Pr(} > \mid \texttt{t} \mid \texttt{)}$
+
+- Error estándar residual (RSE): $\texttt{Residual standard error}$
+
+- Coeficiente de determinación ($R^2$): $\texttt{Multiple R-squared}$
+
+Además, se pueden aplicar las funciones $\texttt{coef()}$ y $\texttt{confint()}$ para obtener las estimaciones de los coeficientes y sus intervalos de confianza al 95%.
+
+Antes de proceder a determinar las medidas de precisión sobre el conjunto de validación es necesario comprobar las hipótesis del modelo, es decir, realizar la **diagnosis** del modelo.
+
+```{r}
+par(mfrow=c(2,2))
+m_SLR |> plot()
+```
+
+- Media nula de los residuos: mediante la función $\texttt{residualds()}$.
+
+```{r}
+m_SLR |> residuals() |> mean()
+```
+
+- Homocedasticidad: se puede observar en el gráfico *Residuals vs Fitted*. Si se aprecia un patrón donde a medida que aumentan los valores ajustados, los residuos van dispersándose, entonces la varianza no es constante. También puede verse en el gráfico *Scale-Location*. Además, se puede contrastar con el **Test de Breush-Pagan** que se encuentra en la función $\texttt{bptest()}$ del paquete $\texttt{lmtest}$.
+
+```{r}
+m_SLR |> bptest()
+```
+
+- Independencia:se comprueba con el **Test de Durbin-Watson** que se encuentra en la función $\texttt{dwtest()}$ del paquete $\texttt{lmtest}$.
+
+```{r}
+m_SLR |> dwtest(alternative = "two.sided")
+```
+
+- Normalidad: se puede observar en el gráfico *Q-Q Residuals* que muestra los cuantiles teóricos de la distribución normal frente a los residuos estandarizados. Si se encuentran alrededor de la diagonal, entonces se asume que los residuos siguen un modelo normal.
+
+Finalmente, las medidas de precisión $MAE, MSE$ y $RMSE$ se obtienen sobre el conjunto de validación. Para ello, es necesario predecir nuevos valores a partir del modelo utilizando la función $\texttt{predict()}$.
+
+```{r}
+pred <- m_SLR |> predict(dtest)
+data.frame(obs = dtest$punto_rocio, pred = pred) |> 
+  summarise(
+    MAE = mean(abs(obs-pred)),
+    MSE = mean((obs-pred)^2),
+    RMSE = sqrt(MSE),
+    NRMSE = RMSE/mean(obs)
+  )
+```
+
+## Regresión Lineal Múltiple
+
+Como ya se comprobó, existía una relación lineal entre la variable $\texttt{punto_rocio}$ y las variables $\texttt{temperatura, humedad}$, y $\texttt{presion}$, de modo que se va aplicar un modelo de **Regresión Lineal Múltiple** con esos tres predictores. Para ello, se utiliza, de nuevo, la función $\texttt{lm()}$.
+
+```{r}
+m_MLR <- dtrain |> lm(punto_rocio ~ humedad + temperatura + presion, 
+                      data = _)
+m_MLR |> summary()
+```
+
+En esta ocasión, se debe tener en cuenta que:
+
+- El contraste de hipótesis con $H_0: \beta_1 = \beta_2 = ... = \beta_p$: $\texttt{F-statistic}$ con $\texttt{p-value}$.
+
+- El estadístico $R^2$ ajustado: $\texttt{Adjusted R-squared}$.
+
+Se puede, además, determinar los criterios de información $AIC$ y $BIC$:
+
+```{r}
+n <- length(dtrain$punto_rocio)
+p <- 3
+res <- m_MLR |> residuals()
+RSS <- sum(res^2)
+data.frame(AIC = n*log(RSS/n) + 2*p,
+           BIC = n*log(RSS/n) + 2*log(n))
+```
+
+Una de las claves de los modelos de Regresión Lineal Múltiple es la selección de predictores, que puede hacerse de tres modos diferentes. El método habitual es el mixto, **Stepwise**, que permite ir seleccionando predictores añadiendo y quitando, según el criterio de selección escogido. Para ello, se utiliza la función $\texttt{step()}$, donde el argumento $\texttt{direction}$ indica el método de selección ($\texttt{forward, backward, both}$). Además, es necesario indicar cuáles son los modelos límites mediante el argumento $\texttt{scope}$. Esta función determina el mejor modelo de regresión lineal múltiple basado en el criterio de información de Akaike ($AIC$). Si se quiere seleccionar según el criterio de información bayesiano ($BIC$) se añade el argumento $k = \texttt{log(n)}$.
+
+```{r}
+m0 <- dtrain |> lm(punto_rocio ~ 1, data = _) #Modelo: punto_rocio = \beta_0
+mf <- dtrain |> lm(punto_rocio ~ ., data = _) #Modelo con todos los predictores posibles
+m_MLR_step <- m0 |> 
+  step(direction = "both", scope = list(lower = m0, upper = mf))
+m_MLR_step_BIC <- m0 |> 
+  step(direction = "both", scope = list(lower = m0, upper = mf), k = log(n))
+```
+
+Al seleccionar variables, se observa que el modelo que menor $AIC$ presenta tiene $p = 6$ variables predictoras, mientras que el modelo con menor $BIC$ tiene $p = 5$ predictores. Por tanto, se va a tomar dicho modelo como el óptimo, por tener mayor $\bar{R}^2$.
+
+```{r}
+m_MLR_step_BIC |> summary()
+```
+
+A continuación, es necesario realizar el diagnosis del modelo.
+
+```{r}
+par(mfrow=c(2,2))
+m_MLR_step_BIC |> plot()
+```
+
+- Linealidad: se observa en el gráfico *Residuals vs Fitted*. Existe linealidad si la nube de puntos se encuentra lineal alrededor del 0. **Solución**: transformaciones $\texttt{log, sqrt}, x^2$.
+
+- Independencia: **Test de Durbin-Watson**.
+
+```{r}
+m_MLR_step_BIC |> dwtest(alternative = "two.sided")
+```
+
+- Homocedasticidad: se observa con el gráfico *Scale-Location*. Varianza constante si no se aprecia un patrón donde a medida que aumentan los valores ajustados, los residuos van dispersándose. También puede comprobarse con el **Test de Breusch-Pagan**. **Solución**: transformaciones $\texttt{log, sqrt, exp}, y^2$.
+
+```{r}
+m_MLR_step_BIC |> bptest()
+```
+
+- Normalidad: se puede observar en el gráfico *Q-Q Residuals* que muestra los cuantiles teóricos de la distribución normal frente a los residuos estandarizados. Si se encuentran alrededor de la diagonal, entonces se asume que los residuos siguen un modelo normal.
+- Multicolinealidad: se estudian los **factores de inflación de la varianza** $(VIF)$ mediante la función $\texttt{vif()}$ del paquete $\texttt{car}$. Existe colinealidad si los valores son superiores a 5. **Solución**: eliminar o combinar variables correlacionadas.
+
+```{r}
+m_MLR_step_BIC |> vif()
+```
+
+- Outliers: se estudian los residuos estudentizados, mediante la función $\texttt{rstudent()}$. Se consideran outliers aquellos valores con $\mid r \mid > 3$. **Solución**: solo debe tratarse con atención si presenta un leverage alto.
+
+```{r}
+resSt <-  m_MLR_step_BIC |> rstudent()
+data.frame(res = resSt) |> 
+  ggplot() + 
+  aes(x = seq_along(resSt), y = abs(resSt)) + 
+  geom_point(aes(color = ifelse(abs(resSt) > 3, "red","black"))) + 
+  geom_hline(yintercept = 3, color = "red", linetype = "dashed") +
+  scale_color_identity() + 
+  labs(x = "", y = "|Studentized Residuals|") + theme_minimal()
+```
+
+- Leverages: se estudian mediante las influencias $h_i$ a través de la función $\texttt{influence.measures()}$. Los puntos con $\texttt{hat}$ superior a $\dfrac{p+1}{n}$ deben tratarse con cuidado. Para tomar una decisión sobre el punto hay que estudiar su influencia mediante la *Distancia de Cook*, $\texttt{cook.d}$, siendo un punto *altamente influyente* si es superior a 1. Además, se pueden observar los leverages en el gráfico *Residuals vs Leverages*. **Solución**: estudiar el modelo sin los puntos influyentes.
+
+```{r}
+m_MLR_step_BIC |> influence.measures() |> summary() 
+```
+
+Tras el diagnosis del modelo, si se cumplen las hipótesis, entonces se puede tomar el modelo para hacer predicciones y determinar las medidas de precisión $(MAE, MSE, RMSE)$.
+
+```{r}
+data.frame(obs = dtest$punto_rocio, 
+           pred = m_MLR_step_BIC |> predict(dtest)) |> 
+  summarise(
+    MAE = mean(abs(obs-pred)),
+    MSE = mean((obs-pred)^2),
+    RMSE = sqrt(MSE),
+    NRMSE = RMSE/mean(obs)
+  )
+```
+
+## Regresión Lineal Penalizada
+
+Una solución cuando no se cumplen determinadas hipótesis iniciales en los modelos de regresión lineal, es aplicar los modelos de **Regresión Penalizada** (Ridge o Lasso). Para ello, se emplea la función $\texttt{glmnet()}$ del paquete $\texttt{glmnet}$. Esta función presenta el argumento $\texttt{alpha}$ que indica el tipo de penalización, si toma el valor 0 se aplica la regresión **Ridge**, y 1 para la regresión **Lasso**. Además, hay que indicar el parámetro de penalización $\lambda$.
+
+```{r}
+m_RR <- dtrain |> 
+  select(-punto_rocio) |> 
+  as.matrix() |> 
+  glmnet(y = dtrain$punto_rocio, alpha = 0, lambda = 10^seq(2,-2,length = 50))
+m_RR |> plot(xvar = "lambda",label = TRUE)
+```
+
+Al aplicar **Regresión Ridge** con distintos valores de $\lambda$, se aprecia que a medida que disminuye, los coeficientes se contraen a 0. Pero es necesario detectar el valor óptimo del parámetro de penalización. Para ello, se aplican las técnicas de validación, en concreto k-Fold CV, mediante la función $\texttt{cv.glmnet()}$ del paquete $\texttt{glmnet}$.
+
+```{r}
+dtrain |> select(-punto_rocio) |> 
+  as.matrix() |> 
+  cv.glmnet(y = dtrain$punto_rocio, alpha = 0, nfolds = 10) |> 
+  plot()
+```
+
+En este gráfico se aprecia que a medida que aumenta $-\log(\lambda)$, $MSE$ disminuye, de forma que es necesario determinar cuál es el valor mínimo de $\lambda$ que proporciona el menor $MSE$.
+
+```{r}
+lambda <- dtrain |> select(-punto_rocio) |> 
+  as.matrix() |> 
+  cv.glmnet(y = dtrain$punto_rocio, alpha = 0, nfolds = 10)
+lambda$lambda.min
+```
+
+Por tanto, teniendo el valor del parámetro de penalización que minimiza el $MSE$, entonces se puede aplicar el modelo de Regresión Penalizada. En esta ocasión, se va a utilizar la función $\texttt{tidy()}$ del paquete $\texttt{broom}$ para mostrar la tabla de coeficientes (ordenados, en términos absolutos, de mayor a menor).
+
+```{r}
+m_RR <- dtrain |> 
+  select(-punto_rocio) |> 
+  as.matrix() |> 
+  glmnet(y = dtrain$punto_rocio, alpha = 0, lambda = lambda$lambda.min)
+m_RR |> tidy() |> arrange(desc(abs(estimate)))
+```
+
+Finalmente, se pueden determinar las medidas de precisión del modelo.
+
+```{r}
+data.frame(obs = dtest$punto_rocio, 
+           pred = m_RR |> predict(dtest |> 
+                                    select(-punto_rocio) |> as.matrix())) |> 
+  summarise(
+    MAE = mean(abs(obs-pred)),
+    MSE = mean((obs-pred)^2),
+    RMSE = sqrt(MSE),
+    NRMSE = RMSE/mean(obs)
+  )
+```
+
+Por otra parte, si se quiere realizar **Regresión Lasso** para seleccionar también las variables predictoras, basta repetir el proceso, pero tomando $\texttt{alpha} = 1$.
+
+```{r}
+m_LR <- dtrain |> 
+  select(-punto_rocio) |> 
+  as.matrix() |> 
+  glmnet(y = dtrain$punto_rocio, alpha = 1, lambda = 10^seq(2,-2,length = 50))
+m_LR |> plot(xvar = "lambda",label = TRUE)
+```
+
+```{r}
+dtrain |> select(-punto_rocio) |> 
+  as.matrix() |> 
+  cv.glmnet(y = dtrain$punto_rocio, alpha = 1, nfolds = 10) |> 
+  plot()
+```
+
+```{r}
+lambda <- dtrain |> select(-punto_rocio) |> 
+  as.matrix() |> 
+  cv.glmnet(y = dtrain$punto_rocio, alpha = 1, nfolds = 10)
+lambda$lambda.min
+```
+
+```{r}
+m_LR <- dtrain |> 
+  select(-punto_rocio) |> 
+  as.matrix() |> 
+  glmnet(y = dtrain$punto_rocio, alpha = 1, lambda = lambda$lambda.min)
+m_LR |> tidy() |> arrange(desc(abs(estimate)))
+```
+
+```{r}
+data.frame(obs = dtest$punto_rocio, 
+           pred = m_LR |> predict(dtest |> 
+                                    select(-punto_rocio) |> as.matrix())) |> 
+  summarise(
+    MAE = mean(abs(obs-pred)),
+    MSE = mean((obs-pred)^2),
+    RMSE = sqrt(MSE),
+    NRMSE = RMSE/mean(obs)
+  )
+```
+
+# Árboles de Regresión
+
+Otra de las técnicas que solucionan el problema del incumplimiento de algunas de las hipótesis de validez de los modelos de regresión lineal, es la basada en árboles. En primer lugar, los **árboles aleatorios** se construyen mediante el paquete $\texttt{rpart}$.
+
+En los árboles de regresión es necesario indicar un criterio de parada. Un modo eficiente de hacerlo es optimizando el parámetro de complejidad que permite minimizar la suma de los residuos cuadráticos. Para ello, se utilizan técnicas de validación, en particular, es habitual emplear k-Fold CV mediante la función $\texttt{train()}$ del paquete $\texttt{caret}$.
+
+```{r}
+alpha <- dtrain |> 
+  train(punto_rocio ~ .,
+        data = _,
+        method = "rpart",
+        metric = "RMSE",
+        trControl = trainControl(method = "cv", number = 10),
+        tuneLength = 10)
+alpha |> plot()
+alpha$bestTune$cp
+```
+
+Una vez conocido cuál es el parámetro de complejidad $\alpha$, se procede a aplicar la técnica de árbol de regresión mediante la función $\texttt{rpart()}$ del paquete $\texttt{rpart}$, indicando con el argumento $\texttt{control}$ el valor óptimo del parámetro de complejidad. El paquete $\texttt{rpart.plot}$ proporciona la función $\texttt{rpart.plot()}$ que permite representar el árbol.
+
+```{r}
+m_RT <- dtrain |> 
+  rpart(punto_rocio ~ .,
+        data = _,
+        control = rpart.control(cp = alpha$bestTune$cp))
+
+m_RT |> rpart.plot()
+```
+
+En el gráfico se muestra cuál es la variable de selección y su corte, así como en cada nodo se muestra el valor predicho para los valores que se encuentran en el nodo (esto es, la media de los valores) y el porcentaje de observaciones en él.
+
+Finalmente, se pueden construir las predicciones y las medidas de precisión.
+
+```{r}
+data.frame(obs = dtest$punto_rocio, 
+           pred = m_RT |> predict(dtest)) |> 
+  summarise(
+    MAE = mean(abs(obs-pred)),
+    MSE = mean((obs-pred)^2),
+    RMSE = sqrt(MSE),
+    NRMSE = RMSE/mean(obs)
+  )
+```
+
+## Random Forest
+
+La técnica de **Random Forest** permite construir árboles de regresión utilizando la metodología Bootstrap. Para ello, se utiliza la función $\texttt{randomForest()}$ del paquete $\texttt{randomForest}$.
+
+En esta técnica es necesario indicar el número de predictores $m$ óptimo, suele considerarse $m = p/3$, siendo $p$ el número de variables predictoras. Si $m = p$, entonces se está aplicando **Bagging**. Este valor se encuentra en el argumento $\texttt{mtry}$, además es necesario indicar el número de árboles a construir en la muestra Bootstrap $(\texttt{ntree})$.
+
+```{r}
+p <- ncol(dtrain) - 1 
+B <- 1000
+#Bagging
+m_Bag <- dtrain |> 
+  randomForest(punto_rocio ~ .,
+               data = _,
+               mtry = p,
+               ntree = B,
+               importance = TRUE)
+m_Bag
+
+#Random Forest
+m_RF <- dtrain |> 
+  randomForest(punto_rocio ~ .,
+               data = _,
+               mtry = p/3,
+               ntree = B,
+               importance = TRUE)
+m_RF
+```
+
+La función $\texttt{varImpPlot()}$ del paquete $\texttt{randomForest}$ permite mostrar la importancia de las variables predictoras, esto es, qué peso tiene predictor sobre la variable respuesta.
+
+```{r}
+m_Bag |> varImpPlot()
+m_RF |> varImpPlot()
+```
+
+Además, aunque suele ser habitual considerar un valor concreto para $m$, éste se puede optimizar utilizando las técnicas de validación.
+
+```{r}
+m <- dtrain |> 
+  train(punto_rocio ~ .,
+        data = _,
+        method = "rf",
+        metric = "RMSE",
+        trControl = trainControl(method = "cv", number = 10),
+        tuneGrid = expand.grid(mtry = 1:p),
+        ntree = B,verbose = FALSE)
+m |> plot()
+m$bestTune$mtry
+```
+
+Finalmente, se pueden obtener las predicciones y medidas de precisión.
+
+```{r}
+m_RF <- dtrain |> 
+  randomForest(punto_rocio ~ .,
+               data = _,
+               mtry = m$bestTune$mtry,
+               ntree = B,
+               importance = TRUE)
+
+data.frame(obs = dtest$punto_rocio, 
+           pred = m_RF |> predict(dtest)) |> 
+  summarise(
+    MAE = mean(abs(obs-pred)),
+    MSE = mean((obs-pred)^2),
+    RMSE = sqrt(MSE),
+    NRMSE = RMSE/mean(obs)
+  )
+```
+
+## Gradient Boosting
+
+Otro modo de combinar árboles de regresión es utilizando **Boosting**, en concreto la técnica del descenso del gradiente denominada **Gradient Boosting**. Esta técnica se puede obtener a partir de la función $\texttt{gbm()}$ del paquete $\texttt{gbm}$. Para ello, es necesario indicar el número de árboles $(\texttt{n.trees})$ y la tasa de aprendizaje $\lambda$ $(\texttt{shrinkage})$. En esta ocasión, para observar la importancia de las variables predictoras se utiliza la función $\texttt{summary()}$.
+
+```{r}
+B <- 1000
+lambda <- 0.1
+m_GB <- dtrain |> 
+  gbm(punto_rocio ~.,
+      data = _,
+      n.trees = B, 
+      shrinkage = lambda,
+      distribution = "gaussian", #para minimizar RMSE
+      interaction.depth = 2, #profundidad máxima de cada árbol
+      n.minobsinnode = 10) #número mínimo de observaciones en los nodos terminales
+m_GB |> summary()
+```
+
+La tasa de aprendizaje $\lambda$ se puede optimizar utilizando técnicas de validación.
+
+```{r}
+lambda <- dtrain |> 
+  train(punto_rocio ~ .,
+        data = _,
+        method = "gbm",metric = "RMSE",distribution = "gaussian",
+        trControl = trainControl(method = "cv",number = 10),
+        tuneGrid = expand.grid(n.trees = B, interaction.depth = 2,
+                               shrinkage = c(0.001,0.01,0.1),n.minobsinnode = 10),verbose = FALSE)
+lambda |> plot()
+lambda$bestTune$shrinkage
+```
+
+```{r}
+m_GB <- dtrain |> 
+  gbm(punto_rocio ~.,
+      data = _,distribution = "gaussian", #para minimizar RMSE
+      n.trees = B,shrinkage = lambda$bestTune$shrinkage,
+      interaction.depth = 2, #profundidad máxima de cada árbol
+      n.minobsinnode = 10) #número mínimo de observaciones en los nodos terminales
+m_GB |> summary()
+```
+
+Finalmente, se pueden obtener las medidas de precisión.
+
+```{r}
+data.frame(obs = dtest$punto_rocio, 
+           pred = m_GB |> predict(dtest)) |> 
+  summarise(
+    MAE = mean(abs(obs-pred)),
+    MSE = mean((obs-pred)^2),
+    RMSE = sqrt(MSE),
+    NRMSE = RMSE/mean(obs)
+  )
+```
+
+# Redes Neuronales
+
+Las redes neuronales componen otra técnica de regresión no lineal. Para ello, se emplea la función $\texttt{nnet()}$ del paquete $\texttt{nnet}$. Para ello, es necesario indicar el número de unidades en la capa oculta $(\texttt{size})$.
+
+```{r}
+m_NNET <- dtrain |> 
+  nnet(y = dtrain$punto_rocio,
+       size = 5,
+       decay = 0.1, #parámetro de descomposición del peso
+       linout = TRUE) #al ser regresión
+```
+
+El número de unidades en la capa oculta se puede optimizar mediante técnicas de validación, así como el parámetro de descomposición del peso $(\texttt{decay})$.
+
+```{r}
+p <- ncol(dtrain) - 1
+K <- dtrain |> 
+  train(punto_rocio ~ .,data = _,
+        method = "nnet",metric = "RMSE",
+        trControl = trainControl(method = "cv",number = 10),
+        tuneGrid = expand.grid(size = 1:p, decay=c(0.01, 0.1, 0.5)),
+        lineout = TRUE, verbose = FALSE)
+K |> plot()
+K$bestTune
+```
+
+El paquete $\texttt{NeuralNetTools}$ permite representar la estructura del modelo de red neuronal con la función $\texttt{plotnet()}$.
+
+```{r}
+m_NNET <- dtrain |> 
+  nnet(punto_rocio ~ ., data = _,
+       size = K$bestTune$size,
+       decay = K$bestTune$decay, 
+       linout = TRUE) 
+m_NNET |> plotnet()
+```
+
+Finalmente, se pueden obtener las predicciones y las medidas de precisión.
+
+```{r}
+data.frame(obs = dtest$punto_rocio, 
+           pred = m_NNET |> predict(dtest)) |> 
+  summarise(
+    MAE = mean(abs(obs-pred)),
+    MSE = mean((obs-pred)^2),
+    RMSE = sqrt(MSE),
+    NRMSE = RMSE/mean(obs)
+  )
+```

@@ -1,0 +1,4 @@
+"0","lambda <- dtrain |> select(-compound) |> "
+"0","  as.matrix() |> "
+"0","  cv.glmnet(y = dtrain$compound, alpha = 1, nfolds = 10) |> "
+"0","  plot()"

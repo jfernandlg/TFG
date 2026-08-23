@@ -1,0 +1,651 @@
+---
+title: "Clasificación Binaria - Comparación de modelos"
+output:
+  html_document:
+    df_print: paged
+---
+
+```{r}
+# library(reticulate)
+# use_condaenv("dsfs2", required = TRUE)
+# install.packages("here")
+library(here)
+library(readr)
+library(tidyverse)
+library(rsample)
+library(ISLR)
+library(caret)
+library(scales)
+library(pROC)
+library(randomForest)
+library(gbm)
+library(NeuralNetTools)
+library(nnet)
+library(recipes)
+library(textrecipes)
+library(doParallel)
+library(ranger)
+library(tidymodels)
+library(glmnet)
+library(xgboost)
+library(keras3)
+library(tfdatasets)
+# cl <- makePSOCKcluster(detectCores() - 1)
+# registerDoParallel(cl)
+```
+
+```{r}
+ruta <- here("data", "processed", "imdb_with_sentiment.csv")
+
+data <- read_csv(ruta)
+
+if (!file.exists(ruta)) {
+  stop(paste("No se encuentra el archivo en:", ruta))
+}
+
+data |> glimpse()
+```
+
+```{r}
+
+data <- data |>
+  rename(
+    Duration = `Duration (min)`,
+    Review_Count = `Review Count`,
+    Review_Title = `Review Title`
+  ) |>
+  mutate(
+    Votes = as.numeric(gsub(",", "", Votes)),
+    Review_Count = as.numeric(gsub(",", "", Review_Count))
+  ) |>
+  mutate(across(c(Duration, Review_Count, Votes, Rating, Metascore, budget, opening_weekend_gross, gross_worldwide, gross_us_canada), ~ rescale(.x, to = c(0, 1))))
+
+# data$Votes %>% as.numeric(gsub(",", "", data$Votes))
+
+
+data %>% glimpse()
+```
+
+```{r}
+data <- data |>
+  select(-c(Title, Year, Director, Cast, Description, Duration, Review_Title, compound, Metascore, token))
+
+data |> summary()
+```
+
+```{r}
+data |>
+  pull(sentiment) |>
+  table()
+
+Sentiment_pos <- data |> 
+  filter(sentiment == 1) |> sample_n(978)
+
+Sentiment_neg <- data |> filter(sentiment == -1)
+
+data <- bind_rows(Sentiment_pos, Sentiment_neg)
+data |>
+  pull(sentiment) |>
+  table()
+```
+
+```{r}
+data <- data |>
+  mutate(sentiment = ifelse(sentiment == 1, 1, 0)) |>
+  mutate(sentiment = as.factor(sentiment))
+```
+
+```{r}
+# a partir del conjunto de datos separa los géneros en filas independientes, es decir, si una celda tiene los géneros "Sci-Fi", Action, Drama" las separa en tres géneros independientes. Posteriormente, agrupa cada género disponible y cuenta cuantas veces aparece, ordenando los resultados de mayor a menor. Finalmente, nos quedamos con las últimas 10 primeras filas de la tabla y transformamos esa columna de géneros en un vector de texto simple.
+top_genres <- data |> 
+  separate_rows(Genre, sep = ",\\s*") |> 
+  count(Genre, sort = TRUE) |> 
+  slice_head(n = 10) |> 
+  pull(Genre)
+
+# Mediante un bucle for recorremos uno a uno los 10 géneros que se han obtenidos anteriormente y generamos un nombre para cada nueva columna que se va a añadir al conjunto de datos original. Por otro lado, buscamos en la columna original de Genre si el género actual existe (g). Devuelve un vector de TRUE y FALSE.
+
+# fixed = TRUE <- indicamos a R que busque el texto exacto sin interpretar caracteres raros
+
+# operador + <- convierte de golpe los valores lógicos a binarios.
+
+for (g in top_genres) {
+  data[[paste0("genre_", g)]] <- +grepl(g, data$Genre, fixed = TRUE)
+}
+
+# reemplaza cualquier caracter raro de cada columna del dataset por un punto
+
+names(data) <- make.names(names(data))
+```
+
+```{r}
+data <- data |> select(-Genre)
+```
+
+```{r}
+data |> glimpse()
+```
+
+```{r}
+data |>
+  pivot_longer(
+    cols = -c(sentiment),
+    names_to = "Variable", values_to = "Value"
+  ) |>
+  ggplot() +
+  aes(x = as.factor(sentiment), y = Value, color = as.factor(sentiment)) +
+  geom_violin(trim = TRUE) +
+  facet_wrap(vars(Variable), scales = "free") +
+  theme_minimal()
+```
+
+```{r}
+set.seed(123)
+dsplit <- data |> initial_split(prop = 0.8, strata = sentiment)
+dtrain <- dsplit |> training()
+dtest <- dsplit  |> testing()
+```
+
+```{r}
+dtrain$sentiment |> table()
+```
+
+```{r}
+# receipe_mix <- recipe(sentiment ~ ., data = dtrain) %>% 
+#   step_range(all_numeric_predictors(), min = 0, max = 1) %>% 
+#   step_tokenize(token) %>% 
+#   step_tokenfilter(token, max_tokens = 50) %>% 
+#   step_tfidf(token, keep_original_cols = FALSE)
+# 
+# receipe_final <- prep(receipe_mix, training = dtrain)
+# 
+# dtrain <- juice(receipe_final)
+# dtest <- bake(receipe_final, new_data = dtest)  
+```
+
+## Regresión Logística
+
+```{r}
+# model_glm <- dtrain |>
+#   glmnet(sentiment ~ ., data = ., family = "binomial")
+# 
+# model_glm |> summary()
+# Obtener un p-valor menor que 0.05 nos indica que las variables tiene un efecto significativo en el sentimiento,
+# es decir, a medida que aumenta el resto de variables significativas, aumenta la probabilidad de que el sentimiento sea positivo
+# entre las variables más signigicativas para el modelo de claseificación binominal tenemos, Rating, Votes y Review.Count
+```
+
+```{r}
+lambda <- dtrain |> select(-sentiment) |> 
+  as.matrix() |> 
+  cv.glmnet(y = dtrain$sentiment, alpha = 1, nfolds = 10, family = "binomial") %>% 
+  plot()
+```
+
+```{r}
+# m_glm_lasso <- dtrain |>
+#   select(-sentiment) |> 
+#   as.matrix() |> 
+#   glmnet(y = dtrain$sentiment, alpha = 1, lambda = lambda$lambda.min, family = "binomial")
+# m_glm_lasso |> tidy() |> arrange(desc(abs(estimate)))
+# m_glm_lasso |> plot(xvar = "lambda", label = TRUE)
+
+x_train <- dtrain |> 
+  select(-sentiment) |> 
+  as.matrix()
+
+x_test <- dtest |> 
+  select(-sentiment) |> 
+  as.matrix()
+
+# modificamos la columna sentiment para que se reconozca como una variable categórica (factor) con dos niveles. Esto es necesario para que al evaluar en la curva de ROC o matrices de confusión no confundan las etiquetas con números continuos
+dtest <- dtest |> mutate(sentiment = factor(sentiment, levels = c("0", "1")))
+
+# Aplicamos Lasso mediante el modelo glmnet. Posteriormente, dividimos el conjunto de entrenamiento en 10 partes para realizar una validación cruzada.
+cv_lasso_glm <- cv.glmnet(x = x_train, y = dtrain$sentiment, alpha = 1, nfolds = 10, family = "binomial")
+plot(cv_lasso_glm)
+```
+
+```{r}
+
+# Utilizamos el modelo con cv para predecir el sentimiento de las nuevas observaciones. En primer lugar, le pasamos la matriz de los datos. Posteriormentem, indicamos mediante el parámetro "lambda.min" que extraiga y use el valor exacto de lambda que obtuvo el error mínimo absoluto en cv. Mediante el parámetro "response" indicamos que se debe devolver los resultados mediante la función sigmoide para obtener probabilidad continuas entre 0 y 1
+
+pred_lasso_glm <- predict(cv_lasso_glm, newx = x_test, s= "lambda.min",type = "response")
+
+# Convertimos los resultamos obtenidos del modelo a un vector numérico simple
+
+pred_lasso_glm <- as.numeric(pred_lasso_glm)
+
+roc_lasso_glm <- roc(dtest$sentiment, pred_lasso_glm)
+
+# pred_class_glm <- ifelse(pred_glm > 0.5, "1", "0") %>%
+#   factor(levels = levels(dtest$sentiment))
+```
+
+```{r}
+
+# optimizamos el punto de corte y generamos las clasificaciones finales del modelo Lasso. El objetivo principal es encontrar el punto matemático exacto que mejor equilibre los aciertos de ambas clases
+
+# Mediante el parámetro "best" indicamos que busque el punto que maximice el rendimiento del modelo. 
+
+# En el valor ret, aplicamos el parámetro "threshold" que expecifica que de todas las métricas disponibles, solo interesa la que devuelva el valor valor numérico del umbral.
+
+# Utilizamos el indice de Youden, se trata de un criterio matemático que busca el punto de la curva de ROC que maximice la ecuación J = Sensibilidad + Especificidad - 1.
+
+point <- coords(roc_lasso_glm, "best", ret = "threshold", best.method = "youden")
+point <- as.numeric(point$threshold)[1]
+point
+
+# Evaluamos mediante la condición de si la probabilidad calculada por Lasso para una opinión es mayor que el punto optimizado, le asignamos el valor positivo del sentimiento, "1", en caso contario, le asignamos "0".
+
+pred_class_glm <- ifelse(pred_lasso_glm > point, "1", "0") |> 
+  factor(levels = levels(dtest$sentiment))
+```
+
+```{r}
+cm_glm <- confusionMatrix(
+  data = pred_class_glm,
+  reference = dtest$sentiment,
+  mode = "everything",
+  positive = "1"
+)
+cm_glm
+
+# En cuanto a la matriz de confusión del modelo binominal podemos decir que:
+# El modelo tiene una tasa de 241 verderos positivos, respecto a los 201 de verdaderos negativos
+# Si hablamos de los errores más críticos hay que comentar que la tasa de falsos positivos resulta en un valor
+# de 166 y falsos negativos de un valor 126, ambos valores son tasas altas de errores, debido a que son los erores
+# más graves que se puede obtener
+
+# Comenzaremos a interpretar cada una de las métricas derivadas de la matriz de confusión:
+
+# Accuracy - mide la proporción de predicciones correctas del modelo, en este caso obtenemos un valor entorno
+# al 60%, lo que nos indica que se trata de un modelo aceptable bajo, el modelo es mejor que lanzar una moneda al aire
+
+# En cuanto a la métrica de sensibilidad, con un valor de 65%, indica la capacidad del modelo para identificar
+# a los verdaderos positivos.
+
+# Para la métrica de especificidad, con un valor de 54%, mide la capacidad del modelo para identificar a los
+# verdaderos negativos, con respecto a la métrica anterior indica que nuestro modelo de clasificación binaria
+# predice mejor aquellos casos verdaderos positivos.
+
+# Por úñtimo, para la métrica de f1, la cual combina en un único valor dos aspectos clave del modelo, la precisión
+# y la sensibilidad, esta métrica se calcula como la media armónica entre estas dos anteriores.
+# Para este caso, disponemos de una baja precisión y un alto recall, lo que nos hace indicar que el modelo detecta
+# bien las clases, pero incluye muchos falsos positivos.
+```
+
+```{r}
+auc_glm <- roc(response = dtest$sentiment, predictor = pred_lasso_glm, plot = TRUE, auc = TRUE)
+auc_glm
+# calculando el auc, la cual mide la capacidad del modelo para discriminar entre las clases, hemos obtenido una valor
+# de 64%, lo quie nos hace indicar que el modelo tiene un desempeño bajo, sin embargo, se trata de un buen punto
+# partida para comenzar desde el modelo de clasifiacción binaria.
+
+# Realizando la curva de roc podemos observar
+```
+
+```{r}
+
+coef_lasso <- coef(cv_lasso_glm, s = "lambda.min")
+
+coef_lasso
+
+```
+
+## Random Forest
+
+```{r}
+p <- ncol(dtrain) - 1
+B <- 100
+model_Bag <- dtrain %>%
+  randomForest(sentiment ~ ., data = ., ntree = B, mtry = p, importance = TRUE)
+
+model_Bag
+
+model_RF <- dtrain %>%
+  randomForest(sentiment ~ ., data = ., ntree = B, mtry = sqrt(p), importance = TRUE)
+
+model_RF
+```
+
+```{r}
+model_Bag |> varImpPlot()
+model_RF |> varImpPlot()
+```
+
+```{r}
+
+m <- dtrain %>%
+  train(sentiment ~ .,
+    data = ., method = "rf", metric = "Accuracy",
+    trControl = trainControl(method = "cv", number = 10),
+    tuneGrid = expand.grid(mtry = c(2, 5, 8, 11, 20)),
+    ntree = B
+  )
+
+m %>% plot()
+m$bestTune$mtry
+```
+
+```{r}
+rf_test <- randomForest(
+  sentiment ~ .,
+  data = dtrain,
+  ntree = 1000,
+  mtry = m$bestTune$mtry,
+  importance = FALSE
+)
+```
+
+```{r}
+
+# dibujamos mediante plot para el problemas de clasificación del modelo de random forest, lo que resulta en un gráfico de tres colores diferentes porque está desglosando la procedencia del error Out-Of-Bag (OOB)
+
+# la línea negra representa la tasa de error promedio de todo el modelo. Se trata del porcentaje de reviews totales del dataset de entrenamiento que el modelo clasificó de forma incorrecta a medida que se iban sumando árboles.
+
+# la línea roja representa la tasa de error de clasificación exclusivamente para los comentarios negativos. Concretamente nos dice que opiniones con sentimiento negativo fueron clasificadas como positivas.
+
+# la línea verde representa la tasa de error de clasificación para las opiniones positivas. Nos dice el porcentaje de opiniones con sentimiento positivo que fueron clasificadas como negativas.
+
+plot(rf_test, main = "Evolución del Error OOB según el número de árboles")
+```
+
+```{r}
+arbol_optimo <- which.min(rf_test$err.rate[, "OOB"])
+print(paste(arbol_optimo))
+```
+
+```{r}
+model_randomF <- dtrain %>%
+  randomForest(sentiment ~ ., data = ., mtry = m$bestTune$mtry, ntree = arbol_optimo, importance = TRUE)
+
+model_randomF
+```
+
+```{r}
+
+# aplicamos el modelo de random foresnt sobre el conjunto de datos, al especificar el parámetro "class" indicamos que devuelva la etiqueta ganadora como un factor en lugar de una etiqueta.
+
+# Posteriormente, construimos la matriz de confusión a partir de las predicciones que el código realiza con el modelo.
+
+pred_class_rf <- model_randomF |> predict(dtest, type = "class")
+cm_rf <- confusionMatrix(data = pred_class_rf, reference = dtest$sentiment, mode = "everything", positive = "1")
+cm_rf
+```
+
+```{r}
+
+# Mediante el parámetro "prob" obtenmos la matriz de probabilidades en lugar de darnos la clase final "1" o "0"
+
+# Creamos la curva de roc pasandole los valores reales y verdaderos del conjunto de prueba. Mediante el parámetro "pred_rf[, "1"]" extraemos tan solo la columa de las probabilidaes positivas para que el algoritmo evaule el comportamiento del modelo a lo largo de todos los umbrales.
+
+pred_rf <- model_randomF |> predict(dtest, type = "prob")
+auc_rf <- roc(response = dtest$sentiment, predictor = pred_rf[, "1"], plot = TRUE, auc = TRUE)
+mean(pred_class_rf != dtest$sentiment)
+print(auc(auc_rf))
+```
+
+## Gradient Boosting
+
+```{r}
+
+# para realiazar un modelo de gradient boosting utilizamos el parámetro "gbm", además, para establecer que queremos establecer un criterio para elegir el modelo ganador utilizamos la métrica "Accuracy".
+
+# configuramos un validación cruzada de 10 folds. Se divide los datos en 10 partes, entrena el modelo 10 veces por cada combinación de la rejilla, resultando un total de 9 partes para entrenar y 1 para validar.
+
+# mediante la función "expand.grid" creamos una matriz con todas las combinaciones posibles de los parámetros que le indiquemos.
+
+# interaction.depth = profundidadd de los árboles
+
+# shrinkage = tasas de apredizaje
+
+# n.minobsinnode = nodo de terminales
+
+B <- 1000
+lambda <- dtrain %>% 
+  train(sentiment ~ .,
+    data = ., 
+    distribution = "bernoulli",
+    method = "gbm", 
+    metric = "Accuracy",
+    trControl = trainControl(method = "cv", number = 10),
+    tuneGrid = expand.grid(
+      n.trees = c(50, 100, 200, 500, 1000, 1500), 
+      interaction.depth = 2,
+      shrinkage = c(0.01, 0.1), 
+      n.minobsinnode = 10
+    ), verbose = FALSE
+  )
+lambda |> plot()
+lambda$bestTune$shrinkage
+lambda$bestTune$n.trees
+```
+
+```{r}
+
+model_gbm <- dtrain %>%
+  mutate(
+    sentiment = ifelse(sentiment == "1", 1, 0)
+  ) %>%
+  gbm(sentiment ~ .,
+    data = ., n.trees = lambda$bestTune$n.trees,
+    interaction.depth = 2, shrinkage = lambda$bestTune$shrinkage,
+    n.minobsinnode = 10, verbose = FALSE,
+    distribution = "bernoulli"
+  )
+
+model_gbm |> summary()
+```
+
+```{r}
+pred_gbm <- model_gbm %>% predict(dtest, type = "response")
+
+roc_gbm <- roc(response = dtest$sentiment, predictor = pred_gbm)
+point_gbm <- coords(roc_gbm, x = "best", best.method = "youden")
+point_gbm <- as.numeric(point_gbm$threshold)[1]
+point_gbm
+
+pred_new_gbm <- factor(ifelse(pred_gbm > point_gbm, "1", "0"))
+cm_gbm <- confusionMatrix(
+  data = pred_new_gbm,
+  reference = dtest$sentiment,
+  mode = "everything", positive = "1"
+)
+
+cm_gbm
+```
+
+```{r}
+auc_gbm <- roc(response = dtest$sentiment, predictor = pred_gbm, plot = TRUE, auc = TRUE)
+print(auc(auc_gbm))
+mean(pred_new_gbm != dtest$sentiment)
+```
+
+## Redes Neuronales
+
+```{r}
+
+# ocultamoso las alertas innecesarias de TensorFlow
+Sys.setenv(TF_CPP_MIN_LOG_LEVEL = "2")
+
+# creamos una función de limpieza para la variable respuesta
+prepare_df <- function(df){
+  df |> mutate(sentiment = as.numeric(as.character(sentiment)))
+}
+
+# aplica la limpieza a los conjuntos de entrenamiento y prueba
+df_train <- prepare_df(dtrain)
+df_test <- prepare_df(dtest)
+
+# calcula el número de neuronas de entrada necesarias. Se le resta 1 porque no queremos contar la columna sentiment
+v <- ncol(dtrain) - 1
+```
+
+```{r}
+
+train_dataset <- tensor_slices_dataset(
+  list( # corta las matrices fila por fila para crear una tupla x, y. El primer elemento entra a las neuronas y el segundo se usa para calcular
+    df_train |> select(-sentiment) |> as.matrix(), # matriz x, predictoras
+    df_train$sentiment # vector y, respuesta           
+  )
+) |> 
+  # se usa para entrenamiento, mezcla aleatoriamente las filas del dataset en cada epoca así la red no aprenderá sesgos por el orden en el que venían los datos
+  dataset_shuffle(buffer_size = nrow(df_train)) |> 
+  # agrupa los datos en lotes de 64 filas para así procesar 64 filas juntas en lugar de una por una
+  dataset_batch(batch_size = 64) |> 
+  # evita que el procesador se quede inactivo esperando datos
+  dataset_prefetch(buffer_size = tf$data$AUTOTUNE)
+
+val_dataset <- tensor_slices_dataset(
+  list(
+    df_test |> select(-sentiment) |> as.matrix(),
+    df_test$sentiment               
+  )
+) |> 
+  dataset_batch(batch_size = 64) |> 
+  dataset_prefetch(buffer_size = tf$data$AUTOTUNE)
+
+# Inicia un modelo de tipo secuencial creando la primera capa oculta de 32 neuronas conectadas entre sí
+model_nnet <- keras_model_sequential() |> 
+  layer_dense(units = 32, 
+              activation = 'relu', # función utilizada para que la red aprenda patrones complejos
+              input_shape = c(v), # le decimos cuantas variables de entrada tiene el dataset
+              kernel_regularizer = regularizer_l2(0.001)) |> # aplica una penalización si una neurona destaca por encima del resto
+  layer_dropout(rate = 0.3) |> # durante el entrenamiento apaga aleatoriamente el 30% de las neuronas de capa anterior de cada lote para que la red no dependa de neuronas específicas
+  layer_dense(units = 16, activation = 'relu') |>  # segunda capa oculta más estrecha para compactar y abstraer más la información
+  layer_dropout(rate = 0.2) |> # apaga el 20% de las neuronas
+  layer_dense(units = 1, activation = 'sigmoid') # la capa de salida. Al tener una sola neurona y la función de activación 'sigmoid', el resultado de la red se comprime en un rango entre 0 y 1. 
+
+model_nnet |>  compile(
+  optimizer = optimizer_adam(learning_rate = 0.001), # elige el algoritmo matemático Adam para ajustar los pesos de la red y la tasa de aprendizaje (0.001) es utilizada para controlar qué tan grandes o pequeños serán los pasos que dará el algoritmo hacia la solución óptima
+  loss = 'binary_crossentropy', # función de perdida para la clasificación binaria
+  metrics = c('accuracy'), # utilizamos la métrica 'accuracy' para entender como mejora el modelo
+  jit_compile = TRUE 
+)
+```
+
+```{r}
+# su función es evitar el sobreajuste y ahorrar tiempo deteniendo el entrenamiento si el modelo deja de mejorar
+callback_list <- list(
+  callback_early_stopping(
+    monitor = 'val_loss', # parámetro para vigilar la pérdida de validación
+    patience = 6, # margen de espera, si la pérdida de validación deja de bajar, el algoritmo le da a la red una oportunidad de 6 épocas más por si logra recuperarse
+    restore_best_weights = TRUE # cuando el algoritmo le da 6 epocas como margen de espera para luego finalizar, keras descarta las peores epocas una vez se ha detenido y restaura los mejores pesos que la red tenía una vez empezó a empeorar
+  ),
+  # función utilizada para ajustar la velocidad de aprendizaje cuando la red se estanca en una zona difícil
+  callback_reduce_lr_on_plateau(
+    monitor = 'val_loss',
+    factor = 0.2, # multiplica la tasa de aprendizaje por 0.2, lo que hace que los pasos de la red sean mucho más pequeños y precisos
+    patience = 3,
+    verbose = 1
+  )
+)
+```
+
+```{r}
+history <- model_nnet |> fit(
+  train_dataset,
+  epochs = 80, # numero de épocas
+  validation_data = val_dataset, # datos de validación
+  callbacks = callback_list, 
+  shuffle = FALSE, # parámetro para que keras no intente mezclar los lotes por su cuenta
+  verbose = 1
+)
+```
+
+```{r}
+plot(history)
+```
+
+```{r}
+pred_probs_nnet <- model_nnet |> predict(val_dataset)
+pred_probs_vec <- as.vector(pred_probs_nnet)
+
+real_labels_vec <- df_test$sentiment
+
+
+roc_obj_nnet <- roc(real_labels_vec, pred_probs_vec)
+auc(roc_obj_nnet)
+```
+
+```{r}
+best_coords <- coords(roc_obj_nnet, x="best", best.method = "youden", ret = c("threshold", "sensitivity", "specificity"))
+
+point_nnet <- best_coords["threshold"]
+point_nnet <- as.numeric(best_coords[,"threshold"][1])
+round(point_nnet, 4)
+
+pred_classes_nnet <- ifelse(pred_probs_vec > point_nnet, 1, 0)
+
+labels_nnet <- as.factor(df_test$sentiment)
+pred_classes_nnet <- as.factor(pred_classes_nnet)
+
+conf_mat_nnet <- confusionMatrix(data = pred_classes_nnet, reference = labels_nnet, positive = "1")
+
+print(conf_mat_nnet)
+```
+
+```{r}
+auc_nnet <- roc(
+  response = df_test$sentiment, 
+  predictor = pred_probs_vec, 
+  plot = TRUE, 
+  auc = TRUE,
+  lwd = 3,
+)
+
+print(auc(auc_nnet))
+```
+
+```{r}
+
+best_model_classification <- data.frame(
+  Model = c("Regresión Logística", "Random Forest", "Gradient Boosting", "Redes Neuronales"),
+  
+  Precision = c(
+    cm_glm$byClass["Precision"], 
+    cm_rf$byClass["Precision"], 
+    cm_gbm$byClass["Precision"], 
+    conf_mat_nnet$byClass["Precision"]
+  ),
+  
+  Recall = c(
+    cm_glm$byClass["Recall"], 
+    cm_rf$byClass["Recall"], 
+    cm_gbm$byClass["Recall"], 
+    conf_mat_nnet$byClass["Recall"]
+  ),
+  
+  Specificity = c(
+    cm_glm$byClass["Specificity"], 
+    cm_rf$byClass["Specificity"], 
+    cm_gbm$byClass["Specificity"], 
+    conf_mat_nnet$byClass["Specificity"]
+  ),
+  
+  F1_Scores = c(
+    cm_glm$byClass["F1"], 
+    cm_rf$byClass["F1"], 
+    cm_gbm$byClass["F1"], 
+    conf_mat_nnet$byClass["F1"]
+  ),
+  
+  Accuracy = c(
+    cm_glm$overall["Accuracy"], 
+    cm_rf$overall["Accuracy"], 
+    cm_gbm$overall["Accuracy"],         
+    conf_mat_nnet$overall["Accuracy"] 
+  ), 
+  
+  AUC = c(
+    as.numeric(auc_glm$auc), 
+    as.numeric(auc_rf$auc), 
+    as.numeric(auc_gbm$auc), 
+    as.numeric(auc_nnet$auc)        
+  )
+)
+
+# 3. Mostrar la tabla de resultados
+best_model_classification
+```

@@ -1,0 +1,10 @@
+# Datasets grandes
+TFG-analisis_dataset-main/data/external/movies_dataset.csv
+
+# Archivos de R
+.RData
+.RDataTmp
+.RDataTmp1
+
+# PyCharm
+.idea/

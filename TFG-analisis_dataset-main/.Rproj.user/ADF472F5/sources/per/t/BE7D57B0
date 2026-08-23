@@ -1,0 +1,31 @@
+{
+    "id": "BE7D57B0",
+    "path": "C:/Users/Pepe/Desktop/patata/tfg/TFG-analisis_dataset-main/TFG-analisis_dataset-main/notebooks/04_multinomial_classification.rmd",
+    "project_path": "notebooks/04_multinomial_classification.rmd",
+    "type": "r_markdown",
+    "hash": "513873579",
+    "contents": "",
+    "dirty": false,
+    "created": 1781353553036.0,
+    "source_on_save": false,
+    "relative_order": 1,
+    "properties": {
+        "source_window_id": "",
+        "Source": "Source",
+        "rmdVisualMode": "true",
+        "rmdVisualCollapsedChunks": "",
+        "rmdVisualModeLocation": "2:0",
+        "rmdVisualWrapConfigured": "true",
+        "docOutlineVisible": "1",
+        "cursorPosition": "0,0",
+        "scrollLine": "0"
+    },
+    "folds": "",
+    "lastKnownWriteTime": 1781899592,
+    "encoding": "UTF-8",
+    "collab_server": "",
+    "source_window": "",
+    "last_content_update": 1781899592529,
+    "read_only": false,
+    "read_only_alternatives": []
+}
