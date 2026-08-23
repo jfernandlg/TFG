@@ -1,0 +1,7 @@
+"0","auc_nnet <- roc("
+"0","  response = df_test$sentiment, "
+"0","  predictor = pred_probs_vec, "
+"0","  plot = TRUE, "
+"0","  auc = TRUE,"
+"0","  lwd = 3,"
+"0",")"

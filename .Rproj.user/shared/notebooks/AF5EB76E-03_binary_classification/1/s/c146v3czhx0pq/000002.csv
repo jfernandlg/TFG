@@ -1,0 +1,55 @@
+"1","
+<!-- rnb-source-begin eyJkYXRhIjoiYGBgclxucHJlZF9jbGFzc19ubmV0IDwtIG1fbm5ldCAlPiVcbiAgcHJlZGljdChkdGVzdCwgdHlwZSA9IFwiY2xhc3NcIikgJT4lXG4gIGFzLmZhY3RvcigpXG5jbV9ubmV0IDwtIGNvbmZ1c2lvbk1hdHJpeChkYXRhID0gcHJlZF9jbGFzc19ubmV0LCByZWZlcmVuY2UgPSBkdGVzdCRzZW50aW1lbnQsIG1vZGUgPSBcImV2ZXJ5dGhpbmdcIiwgcG9zaXRpdmUgPSBcIjFcIilcbnByZWRfcHJvYl9ubmV0IDwtIG1fbm5ldCAlPiUgcHJlZGljdChkdGVzdClcblxuY21fbm5ldFxuYGBgIn0= -->
+
+```r
+pred_class_nnet <- m_nnet %>%
+  predict(dtest, type = \"class\") %>%
+  as.factor()
+cm_nnet <- confusionMatrix(data = pred_class_nnet, reference = dtest$sentiment, mode = \"everything\", positive = \"1\")
+pred_prob_nnet <- m_nnet %>% predict(dtest)
+
+cm_nnet
+```
+
+<!-- rnb-source-end -->
+"
+"0","```r
+pred_class_nnet <- m_nnet %>%
+  predict(dtest, type = \"class\") %>%
+  as.factor()
+cm_nnet <- confusionMatrix(data = pred_class_nnet, reference = dtest$sentiment, mode = \"everything\", positive = \"1\")
+pred_prob_nnet <- m_nnet %>% predict(dtest)
+
+cm_nnet
+```"
+"1","Confusion Matrix and Statistics
+
+          Reference
+Prediction    0    1
+         0    4    5
+         1  381 1478
+                                          
+               Accuracy : 0.7934          
+                 95% CI : (0.7743, 0.8115)
+    No Information Rate : 0.7939          
+    P-Value [Acc > NIR] : 0.5364          
+                                          
+                  Kappa : 0.011           
+                                          
+ Mcnemar's Test P-Value : <2e-16          
+                                          
+            Sensitivity : 0.99663         
+            Specificity : 0.01039         
+         Pos Pred Value : 0.79505         
+         Neg Pred Value : 0.44444         
+              Precision : 0.79505         
+                 Recall : 0.99663         
+                     F1 : 0.88450         
+             Prevalence : 0.79390         
+         Detection Rate : 0.79122         
+   Detection Prevalence : 0.99518         
+      Balanced Accuracy : 0.50351         
+                                          
+       'Positive' Class : 1               
+                                          
+"

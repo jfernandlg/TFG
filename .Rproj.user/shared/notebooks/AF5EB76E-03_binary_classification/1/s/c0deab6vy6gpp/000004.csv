@@ -1,0 +1,39 @@
+"1","
+<!-- rnb-source-begin eyJkYXRhIjoiYGBgclxuYXVjX2dsbVxuYGBgIn0= -->
+
+```r
+auc_glm
+```
+
+<!-- rnb-source-end -->
+"
+"0","```r
+auc_glm
+```"
+"1","
+Call:
+roc.default(response = dtest$sentiment, predictor = pred_glm,     auc = TRUE, plot = TRUE)
+
+Data: pred_glm in 385 controls (dtest$sentiment 0) < 1483 cases (dtest$sentiment 1).
+Area under the curve: 0.6583
+"
+"1","
+<!-- rnb-source-begin eyJkYXRhIjoiYGBgclxuIyBjYWxjdWxhbmRvIGVsIGF1YywgbGEgY3VhbCBtaWRlIGxhIGNhcGFjaWRhZCBkZWwgbW9kZWxvIHBhcmEgZGlzY3JpbWluYXIgZW50cmUgbGFzIGNsYXNlcywgaGVtb3Mgb2J0ZW5pZG8gdW5hIHZhbG9yXG4jIGRlIDY0JSwgbG8gcXVpZSBub3MgaGFjZSBpbmRpY2FyIHF1ZSBlbCBtb2RlbG8gdGllbmUgdW4gZGVzZW1wZcOxbyBiYWpvLCBzaW4gZW1iYXJnbywgc2UgdHJhdGEgZGUgdW4gYnVlbiBwdW50b1xuIyBwYXJ0aWRhIHBhcmEgY29tZW56YXIgZGVzZGUgZWwgbW9kZWxvIGRlIGNsYXNpZmlhY2Npw7NuIGJpbmFyaWEuXG5cbiMgUmVhbGl6YW5kbyBsYSBjdXJ2YSBkZSByb2MgcG9kZW1vcyBvYnNlcnZhclxuYGBgIn0= -->
+
+```r
+# calculando el auc, la cual mide la capacidad del modelo para discriminar entre las clases, hemos obtenido una valor
+# de 64%, lo quie nos hace indicar que el modelo tiene un desempeño bajo, sin embargo, se trata de un buen punto
+# partida para comenzar desde el modelo de clasifiacción binaria.
+
+# Realizando la curva de roc podemos observar
+```
+
+<!-- rnb-source-end -->
+"
+"0","```r
+# calculando el auc, la cual mide la capacidad del modelo para discriminar entre las clases, hemos obtenido una valor
+# de 64%, lo quie nos hace indicar que el modelo tiene un desempeño bajo, sin embargo, se trata de un buen punto
+# partida para comenzar desde el modelo de clasifiacción binaria.
+
+# Realizando la curva de roc podemos observar
+```"

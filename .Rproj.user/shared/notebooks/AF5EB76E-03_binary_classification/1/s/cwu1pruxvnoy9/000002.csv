@@ -1,0 +1,45 @@
+"1","
+<!-- rnb-source-begin eyJkYXRhIjoiYGBgclxubW9kZWxfZ2JtIDwtIGR0cmFpbiAlPiVcbiAgbXV0YXRlKFxuICAgIHNlbnRpbWVudCA9IGlmZWxzZShzZW50aW1lbnQgPT0gXCIxXCIsIDEsIDApXG4gICkgJT4lXG4gIGdibShzZW50aW1lbnQgfiAuLFxuICAgIGRhdGEgPSAuLCBuLnRyZWVzID0gQixcbiAgICBpbnRlcmFjdGlvbi5kZXB0aCA9IDIsIHNocmlua2FnZSA9IGxhbWJkYSRiZXN0VHVuZSRzaHJpbmthZ2UsXG4gICAgbi5taW5vYnNpbm5vZGUgPSAxMCwgdmVyYm9zZSA9IEZBTFNFLFxuICAgIGRpc3RyaWJ1dGlvbiA9IFwiYmVybm91bGxpXCJcbiAgKVxuXG5tb2RlbF9nYm0gJT4lIHN1bW1hcnkoKVxuYGBgIn0= -->
+
+```r
+model_gbm <- dtrain %>%
+  mutate(
+    sentiment = ifelse(sentiment == \"1\", 1, 0)
+  ) %>%
+  gbm(sentiment ~ .,
+    data = ., n.trees = B,
+    interaction.depth = 2, shrinkage = lambda$bestTune$shrinkage,
+    n.minobsinnode = 10, verbose = FALSE,
+    distribution = \"bernoulli\"
+  )
+
+model_gbm %>% summary()
+```
+
+<!-- rnb-source-end -->
+"
+"0","```r
+model_gbm <- dtrain %>%
+  mutate(
+    sentiment = ifelse(sentiment == \"1\", 1, 0)
+  ) %>%
+  gbm(sentiment ~ .,
+    data = ., n.trees = B,
+    interaction.depth = 2, shrinkage = lambda$bestTune$shrinkage,
+    n.minobsinnode = 10, verbose = FALSE,
+    distribution = \"bernoulli\"
+  )
+
+model_gbm %>% summary()
+```"
+"1","
+<!-- rnb-frame-begin eyJtZXRhZGF0YSI6eyJjbGFzc2VzIjpbImRhdGEuZnJhbWUiXSwibnJvdyI6NCwibmNvbCI6Miwic3VtbWFyeSI6eyJEZXNjcmlwdGlvbiI6WyJkZiBbNCDDlyAyXSJdfX0sInJkZiI6Ikg0c0lBQUFBQUFBQUJyVlRUVS9DUUJBZCtnRkMxSmo0Rjd6YWxMWkF1WmxvdkhraGFyaVJwU3lseWJJbDJ3WDA1ZzgzMW0zcGtMWkNORWFiYkhmbTdkdVpsNW5aMGQzWTdZdzdBS0NEWVdxZ204b0U4K254L3RvSE1EVGxOTUNBdHRxYmdpWnJKZ0cweTV3T1VPeTViNmgxVVdKRHpUY21naysrNHpBNmw3V3NKaWRMbWhSRUEwRkdwcFRocll5QnRueGRvVzBTRm9WY0dSOUhKT29iSXRSMmxrTzdWVGtPRnVLNFFDMzlGMDB0UVprVjhYbEpsMWJYTlp1eUdtU0tLRno4bVRBZCsxdU8waHdSR2ZFUTZjK3hWRjNaT2FjanVvbm9kbklicjdrc3NQWURsU1FKWWtGcmNkcWViUTJIbnRmckkrQU1MTGZudWdON0Q3aVc1L2gyM3krQUU5OXlISzlyOS85T1VxVlFla0ZvZE5Gd3FrTmJIY2lBa1FRSEVzSE9qRWhpelVWVzNDcTlMZUt0aFRPY3RWUjdVNzgwVGQ5TFU2Q1hIcFhDNER3TGNITUYrSlZHNGFCeWZSbnh2VWxlVUttTUpXSFZORjlDSDB0bC9EcFZ0ZzVlYlFVeFd5ODU5c2hRbFVIYlhKRXdyOUJQNzJiMXhxTjRKYU9ZSjVqOUV3L21jdXJUQkFBQSJ9 -->
+
+<div data-pagedtable=\"false\">
+  <script data-pagedtable-source type=\"application/json\">
+{\"columns\":[{\"label\":[\"\"],\"name\":[\"_rn_\"],\"type\":[\"\"],\"align\":[\"left\"]},{\"label\":[\"var\"],\"name\":[1],\"type\":[\"chr\"],\"align\":[\"left\"]},{\"label\":[\"rel.inf\"],\"name\":[2],\"type\":[\"dbl\"],\"align\":[\"right\"]}],\"data\":[{\"1\":\"Rating\",\"2\":\"40.994456\",\"_rn_\":\"Rating\"},{\"1\":\"Votes\",\"2\":\"27.353370\",\"_rn_\":\"Votes\"},{\"1\":\"Review_Count\",\"2\":\"23.428068\",\"_rn_\":\"Review_Count\"},{\"1\":\"Metascore\",\"2\":\"8.224106\",\"_rn_\":\"Metascore\"}],\"options\":{\"columns\":{\"min\":{},\"max\":[10],\"total\":[2]},\"rows\":{\"min\":[10],\"max\":[10],\"total\":[4]},\"pages\":{}}}
+  </script>
+</div>
+
+<!-- rnb-frame-end -->
+"

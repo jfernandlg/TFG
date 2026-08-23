@@ -1,0 +1,47 @@
+"1","
+<!-- rnb-source-begin eyJkYXRhIjoiYGBgclxucHJlZF9jbGFzc19yZiA8LSBtb2RlbF9yYW5kb21GICU+JSBwcmVkaWN0KGR0ZXN0LCB0eXBlID0gXCJjbGFzc1wiKVxuY21fcmYgPC0gY29uZnVzaW9uTWF0cml4KGRhdGEgPSBwcmVkX2NsYXNzX3JmLCByZWZlcmVuY2UgPSBkdGVzdCRzZW50aW1lbnQsIG1vZGUgPSBcImV2ZXJ5dGhpbmdcIiwgcG9zaXRpdmUgPSBcIjFcIilcbmNtX3JmXG5gYGAifQ== -->
+
+```r
+pred_class_rf <- model_randomF %>% predict(dtest, type = \"class\")
+cm_rf <- confusionMatrix(data = pred_class_rf, reference = dtest$sentiment, mode = \"everything\", positive = \"1\")
+cm_rf
+```
+
+<!-- rnb-source-end -->
+"
+"0","```r
+pred_class_rf <- model_randomF %>% predict(dtest, type = \"class\")
+cm_rf <- confusionMatrix(data = pred_class_rf, reference = dtest$sentiment, mode = \"everything\", positive = \"1\")
+cm_rf
+```"
+"1","Confusion Matrix and Statistics
+
+          Reference
+Prediction    0    1
+         0   45   75
+         1  340 1408
+                                          
+               Accuracy : 0.7778          
+                 95% CI : (0.7583, 0.7965)
+    No Information Rate : 0.7939          
+    P-Value [Acc > NIR] : 0.9585          
+                                          
+                  Kappa : 0.089           
+                                          
+ Mcnemar's Test P-Value : <2e-16          
+                                          
+            Sensitivity : 0.9494          
+            Specificity : 0.1169          
+         Pos Pred Value : 0.8055          
+         Neg Pred Value : 0.3750          
+              Precision : 0.8055          
+                 Recall : 0.9494          
+                     F1 : 0.8716          
+             Prevalence : 0.7939          
+         Detection Rate : 0.7537          
+   Detection Prevalence : 0.9358          
+      Balanced Accuracy : 0.5332          
+                                          
+       'Positive' Class : 1               
+                                          
+"
