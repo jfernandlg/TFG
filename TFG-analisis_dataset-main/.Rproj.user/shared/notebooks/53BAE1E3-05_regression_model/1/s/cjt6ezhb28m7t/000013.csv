@@ -1,4 +1,0 @@
-"0","library(GGally)"
-"0","data %>%"
-"0","  ggpairs(progress = FALSE) +"
-"0","  theme_minimal()"

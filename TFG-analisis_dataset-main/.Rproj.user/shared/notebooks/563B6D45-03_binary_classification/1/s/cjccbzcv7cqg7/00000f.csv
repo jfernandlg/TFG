@@ -1,3 +1,0 @@
-"0",""
-"0","pred_rf <- model_randomF %>% predict(dtest_lasso, type = ""prob"")"
-"0","auc_rf <- roc(response = dtest_lasso$sentiment, predictor = pred_rf[, ""1""], plot = TRUE, auc = TRUE)"

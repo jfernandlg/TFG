@@ -1,1 +1,0 @@
-"0","auc_gbm <- roc(response = dtest$sentiment, predictor = pred_gbm, plot = TRUE, auc = TRUE)"

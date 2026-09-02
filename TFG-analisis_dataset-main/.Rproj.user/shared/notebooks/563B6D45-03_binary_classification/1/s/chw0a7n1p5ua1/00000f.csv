@@ -1,4 +1,0 @@
-"0","set.seed(123)"
-"0","dsplit <- data |> initial_split(prop = 0.8, strata = sentiment)"
-"0","dtrain <- dsplit |> training()"
-"0","dtest <- dsplit  |> testing()"

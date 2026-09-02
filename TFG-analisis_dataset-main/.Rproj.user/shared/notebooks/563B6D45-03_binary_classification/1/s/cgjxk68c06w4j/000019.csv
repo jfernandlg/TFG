@@ -1,7 +1,0 @@
-"0","# model_glm <- dtrain |>"
-"0","#   glmnet(sentiment ~ ., data = ., family = ""binomial"")"
-"0","# "
-"0","# model_glm |> summary()"
-"0","# Obtener un p-valor menor que 0.05 nos indica que las variables tiene un efecto significativo en el sentimiento,"
-"0","# es decir, a medida que aumenta el resto de variables significativas, aumenta la probabilidad de que el sentimiento sea positivo"
-"0","# entre las variables más signigicativas para el modelo de claseificación binominal tenemos, Rating, Votes y Review.Count"

@@ -1,5 +1,0 @@
-"0","m_lasso <- dtrain |> "
-"0","  select(-compound) |> "
-"0","  as.matrix() |> "
-"0","  glmnet(y = dtrain$compound, alpha = 1, lambda = lambda$lambda.min)"
-"0","m_lasso |> tidy() |> arrange(desc(abs(estimate)))"

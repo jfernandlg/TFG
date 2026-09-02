@@ -1,7 +1,0 @@
-"0",""
-"0","# Mediante el parámetro ""prob"" obtenmos la matriz de probabilidades en lugar de darnos la clase final ""1"" o ""0"""
-"0",""
-"0","# Creamos la curva de roc pasandole los valores reales y verdaderos del conjunto de prueba. Mediante el parámetro ""pred_rf[, ""1""]"" extraemos tan solo la columa de las probabilidaes positivas para que el algoritmo evaule el comportamiento del modelo a lo largo de todos los umbrales."
-"0",""
-"0","pred_rf <- model_randomF |> predict(dtest, type = ""prob"")"
-"0","auc_rf <- roc(response = dtest$sentiment, predictor = pred_rf[, ""1""], plot = TRUE, auc = TRUE)"

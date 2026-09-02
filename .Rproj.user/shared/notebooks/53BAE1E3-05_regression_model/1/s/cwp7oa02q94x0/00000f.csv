@@ -1,3 +1,0 @@
-"0","dsplit <- data |>  initial_split(0.8, strata = compound)"
-"0","dtrain <- dsplit  |>  training()"
-"0","dtest <- dsplit |>  testing()"

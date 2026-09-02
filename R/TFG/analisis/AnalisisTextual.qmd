@@ -1,0 +1,137 @@
+---
+title: "TFG: Análisis textual"
+format: html
+editor: visual
+author: Jaime Fernández Novoa
+---
+
+# Arquitectura
+
+## Librerías
+
+```{r}
+#| echo: false
+#| message: false
+#| warning: false
+
+#Análisis textual
+library(tidytext)
+#Manipulación de datos
+library(tidyverse)
+#Estandarización de variables
+library(scales)
+#Aleatoriedad de conjuntos de datos
+library(rsample)
+library(here)
+library(dplyr)
+```
+
+## Reproducibilidad
+
+```{r}
+#| echo: false
+#| message: false
+#| warning: false
+
+semilla <- 123
+```
+
+## Datos
+
+```{r}
+datos <- read.csv(here("data", "imdb.csv"))|> 
+  filter(title_sentiment != -1) |> 
+  mutate(sentimiento_clas = factor(ifelse(title_sentiment == 1, "Pos","Neg"),
+                                   levels = c("Neg","Pos")),
+         .after = Title) |> 
+  select(-c(Review.Title,Review,starts_with("title_")))
+```
+
+# Preprocesamiento
+
+## Conjuntos de entrenamiento y test
+
+```{r}
+set.seed(semilla)
+dsplit <- datos |> initial_split(prop = 0.8, strata = sentimiento_clas)
+datosTrain <- dsplit |> training()
+datosTest <- dsplit |> testing()
+```
+
+## Análisis textual: TF-IDF
+
+### Construcción del diccionario sobre el conjunto de entrenamiento
+
+```{r}
+words <- datosTrain |> select(Title, token) |> 
+  unnest_tokens(word, token) |> 
+  count(Title, word, name = "n")
+
+lex <- words |> 
+  count(word, name = "id_freq") |> 
+  filter(id_freq >= 10) |> 
+  slice_max(id_freq, n = 100, with_ties = FALSE) |> pull(word)
+
+words <- words |> filter(word %in% lex)
+
+#length(lex)
+```
+
+### Construcción de la matriz TF-IDF
+
+```{r}
+tfidf <- words |> bind_tf_idf(word, Title, n)
+idfTrain <- tfidf |> distinct(word, idf)
+
+TFIDF_Train <- tfidf |> select(Title, word, tf_idf) |> 
+  pivot_wider(names_from = word, values_from = tf_idf, values_fill = 0)
+
+datosTrain <- datosTrain |> left_join(TFIDF_Train, by = "Title") |> 
+  mutate(set = "train", .after = sentimiento_clas) |> 
+  select(-token)
+
+
+TFIDF_Test <- datosTest |> select(Title, token) |> 
+  unnest_tokens(word, token) |> 
+  count(Title, word, name = "n") |> 
+  filter(word %in% lex) |> 
+  left_join(idfTrain, by = "word") |> 
+  group_by(Title) |> 
+  mutate(tf = n/sum(n)) |> 
+  ungroup() |> 
+  mutate(tf_idf = tf * idf) |> 
+  select(Title, word, tf_idf) |> 
+  pivot_wider(names_from = word, values_from = tf_idf, values_fill = 0) 
+
+datosTest <- datosTest |> left_join(TFIDF_Test, by = "Title") |> 
+  mutate(set = "test", .after = sentimiento_clas) |> 
+  select(-token)
+```
+
+### Estandarización de las variables: Min-Max
+
+```{r}
+minmax <- datosTrain |> 
+  summarise(across(-c(Title:set),
+                   list(min = ~ min(.x),
+                        max = ~ max(.x))))
+
+datosTrain <- datosTrain |> 
+  mutate(across(-c(Title:set),
+                ~ rescale(.x, to = c(0,1),
+                          from = c(minmax[[paste0(cur_column(),"_min")]],
+                                   minmax[[paste0(cur_column(),"_max")]]))))
+
+datosTest <- datosTest |> 
+  mutate(across(-c(Title:set),
+                ~ rescale(.x, to = c(0,1),
+                          from = c(minmax[[paste0(cur_column(),"_min")]],
+                                   minmax[[paste0(cur_column(),"_max")]]))))
+```
+
+### Exportación del conjunto de datos
+
+```{r}
+datosFin <- bind_rows(datosTrain,datosTest)
+write.csv(datosFin, here("data", "imdb_TFG.csv"),row.names = FALSE)
+```

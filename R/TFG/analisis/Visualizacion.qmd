@@ -1,0 +1,138 @@
+---
+title: "TFG: Visualización de resultados"
+format: html
+editor: visual
+author: "Jaime Fernández Novoa"
+---
+
+# Arquitectura
+
+## Librerías
+
+```{r}
+#Manipulación de datos
+library(tidyverse)
+library(patchwork)
+library(here)
+```
+
+# Visualización de resultados
+
+## Datos
+
+```{r}
+datos <- read.csv(here("data", "imdb_predict.csv")) |> 
+  mutate(sentimiento_clas = factor(sentimiento_clas, levels = c("Neg","Pos")))
+```
+
+## Métricas de precisión sobre el conjunto de prueba
+
+```{r}
+#| echo: false
+#| message: false
+#| warning: false
+metricas <- function(data, name_modelo, escenario,corte = NULL){
+  
+  data <- data |> filter(Modelo == name_modelo, Escenario == escenario, set == "test")
+  #predicción de probabilidades sobre test
+  obs <- data$sentimiento_clas
+  pred_prob <- data$prob
+  
+  #curva ROC
+  auc_test <- roc(obs,pred_prob,levels = c("Neg","Pos"), direction = "<") |> 
+    auc() |> as.numeric()
+  
+  #Punto de corte
+  tipo_corte <- ifelse(is.null(corte),"Óptimo","0.5")
+  if(is.null(corte)){
+    roc_curva <- roc(obs,pred_prob,levels = c("Neg","Pos"), direction = "<")
+    corte <- coords(roc_curva,"best",best.method = "youden",
+                    ret = "threshold")[1] |> as.numeric()
+  }
+  
+  pred_clas <- factor(ifelse(pred_prob > corte, "Pos","Neg"),
+                      levels = c("Neg","Pos"))
+  
+  cm <- confusionMatrix(pred_clas, obs, positive = "Pos", mode = "everything")
+  
+  data.frame(
+    Modelo = name_modelo,
+    Escenario = escenario,
+    Tipo = tipo_corte,
+    Umbral = corte,
+    AUC = auc_test,
+    Recall = cm$byClass["Sensitivity"] |> as.numeric(),
+    Specificity = cm$byClass["Specificity"] |> as.numeric(),
+    F1_Score = cm$byClass["F1"] |> as.numeric(),
+    Precision = cm$byClass["Precision"] |> as.numeric(),
+    Accuracy = cm$overall["Accuracy"] |> as.numeric(),
+    Balanced_Accuracy = cm$byClass["Balanced Accuracy"] |> as.numeric()
+  )
+}
+```
+
+```{r}
+modelos <- c("logit","rf","gbm","svm")
+escenarios <- c("SB","DS","US")
+grid <- expand_grid(modelos,escenarios)
+metricas_modelos <- map2_dfr(grid$modelos,grid$escenarios,function(mod,esc){
+  bind_rows(
+    metricas(datos,mod,esc),
+    metricas(datos,mod,esc,corte = 0.5)
+  )}) |> 
+  select(Modelo:AUC,F1_Score)
+metricas_modelos
+```
+
+## Comparación de AUC según escenario
+
+```{r}
+metricas_modelos |> 
+  ggplot() + 
+  aes(x = factor(Modelo, levels = c("logit","rf","gbm","svm"),labels = c("RL","RF","GBM","SVM")), 
+      y = AUC, 
+      group = factor(Escenario, levels = c("SB","DS","US")),
+      color = factor(Escenario,levels = c("SB","DS","US"), 
+                     labels = c("Sin Balanceo","Down-sampling","Up-sampling")))+
+  geom_line(linewidth = 1) +
+  geom_point(size = 3) +
+  labs(
+    title = "Comparación del AUC según escenario de balanceo",
+    x = "Modelo",
+    y = "AUC",
+    color = "Escenario de Balanceo"
+  ) +
+  theme_minimal() +
+  theme(
+    plot.title = element_text(hjust = 0.5),
+    legend.position = "bottom", legend.box = "vertical"
+  )
+```
+
+## Comparación de F1-Score según escenario y umbral
+
+```{r}
+metricas_modelos |> 
+  ggplot() + 
+  aes(x = factor(Modelo, levels = c("logit","rf","gbm","svm"),labels = c("RL","RF","GBM","SVM")), 
+      y = F1_Score, 
+      group = interaction(factor(Escenario, levels = c("SB","DS","US")),Tipo),
+      linetype = factor(Tipo,levels = c("0.5","Óptimo"), 
+                        labels = c("0.5","Óptimo de Youden")),
+      color = factor(Escenario,levels = c("SB","DS","US"), 
+                     labels = c("Sin Balanceo","Down-sampling","Up-sampling")))+
+  geom_line(linewidth = 1) +
+  geom_point(size = 3) +
+  labs(
+    title = "Comparación del F1-Score",
+    x = "Modelo",
+    y = "F1-Score",
+    linetype = "Umbral de clasificación",
+    color = "Escenario de Balanceo"
+  ) +
+  theme_minimal() +
+  theme(
+    plot.title = element_text(hjust = 0.5),
+    legend.position = "bottom", legend.box = "vertical"
+  )
+```

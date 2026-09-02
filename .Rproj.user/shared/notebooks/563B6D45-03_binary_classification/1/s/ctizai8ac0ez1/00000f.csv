@@ -1,3 +1,0 @@
-"0","data <- data |>"
-"0","  mutate(sentiment = ifelse(sentiment == 1, 1, 0)) |>"
-"0","  mutate(sentiment = as.factor(sentiment))"

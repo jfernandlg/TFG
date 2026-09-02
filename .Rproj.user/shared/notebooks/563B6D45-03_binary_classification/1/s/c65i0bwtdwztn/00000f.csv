@@ -1,6 +1,0 @@
-"0","arbol_optimo <- which.min(rf_test$err.rate[, ""OOB""])"
-"0","print(paste(arbol_optimo))"
-"1","[1]"
-"1"," ""395"""
-"1","
-"

@@ -1,8 +1,0 @@
-"0","history <- model_nnet |> fit("
-"0","  train_dataset,"
-"0","  epochs = 80,"
-"0","  validation_data = val_dataset,"
-"0","  callbacks = callback_list,"
-"0","  shuffle = FALSE,"
-"0","  verbose = 1"
-"0",")"

@@ -1,4 +1,0 @@
-"0","lambda <- dtrain |> select(-sentiment) |> "
-"0","  as.matrix() |> "
-"0","  cv.glmnet(y = dtrain$sentiment, alpha = 1, nfolds = 10, family = ""binomial"") %>% "
-"0","  plot()"
