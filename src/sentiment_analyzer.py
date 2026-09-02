@@ -17,6 +17,6 @@ def classify_sentiment(compound: float) -> int:
     if compound >= 0.05:
         return 1  # Positivo
     elif compound <= -0.05:
-        return 0  # Neutral
+        return 0  # Negativo
     else:
-        return -1  # Negativo
+        return -1  # Neutral
